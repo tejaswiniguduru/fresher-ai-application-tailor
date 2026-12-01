@@ -252,6 +252,30 @@
       border-radius: 8px; padding: 10px; font-size: 13px; color: #a7f3d0;
     }
 
+    /* Interview Prep Questions */
+    .prep-item {
+      background: rgba(139, 92, 246, 0.08);
+      border: 1px solid rgba(139, 92, 246, 0.25);
+      border-left: 3px solid var(--accent-2);
+      padding: 14px;
+      border-radius: 12px;
+      margin-top: 12px;
+    }
+    .prep-cat {
+      display: inline-block;
+      background: rgba(139, 92, 246, 0.2);
+      color: #c4b5fd;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 2px 8px;
+      border-radius: 6px;
+      margin-bottom: 6px;
+    }
+    .prep-q { font-size: 14px; font-weight: 700; color: #f8fafc; margin-bottom: 6px; }
+    .prep-tip { font-size: 13px; color: #cbd5e1; line-height: 1.5; }
+
     /* Executive White Resume Paper */
     .resume-wrapper {
       background: #090d16;
@@ -421,6 +445,14 @@
       <div class="card no-print">
         <h3 class="section-title">Transparent Edit Log (Before vs. After)</h3>
         <div id="changesBox"></div>
+      </div>
+
+      <div class="card no-print">
+        <div class="row-between">
+          <h3 class="section-title">Role-Specific Interview Prep Questions</h3>
+          <span class="badge">Grounded in your projects &amp; JD gaps</span>
+        </div>
+        <div id="questionsBox"></div>
       </div>
 
       <div class="card">
@@ -661,6 +693,17 @@
             </div>
           </div>
         `).join("");
+
+      const questions = Array.isArray(d.interview_questions) ? d.interview_questions : [];
+      document.getElementById("questionsBox").innerHTML = questions.length
+        ? questions.map((q, idx) => `
+            <div class="prep-item">
+              <span class="prep-cat">Q${idx + 1} • ${escapeHtml(q.category)}</span>
+              <div class="prep-q">${escapeHtml(q.question)}</div>
+              <div class="prep-tip"><strong>Honest Talking Points:</strong> ${escapeHtml(q.honest_talking_points)}</div>
+            </div>
+          `).join("")
+        : `<div style="font-size:13px; color:#94a3b8; margin-top:8px;">No interview questions generated for this run.</div>`;
 
       renderResumeAndPlainText(d.tailored_resume);
 
