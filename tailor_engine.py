@@ -23,8 +23,9 @@ class InterviewWarning(BaseModel):
 
 class InterviewQuestion(BaseModel):
     question: str
-    category: str = Field(description="e.g., Technical Deep-Dive, Project Architecture, or Skill Gap")
-    honest_talking_points: str
+    category: str = Field(description="e.g., Technical Deep-Dive, Project Architecture, Skill Gap, or Behavioral/Fresher")
+    sample_answer: str = Field(description="A clear, natural first-person answer grounded strictly in the candidate's actual resume")
+    honest_talking_points: str = Field(description="Key points or caveats to keep the answer truthful and sharp")
 
 
 class KeywordItem(BaseModel):
@@ -50,7 +51,7 @@ class TailorOutput(BaseModel):
     jd_keywords: list[KeywordItem] = Field(default_factory=list)
     mistakes_fixed: list[str]
     interview_warnings: list[InterviewWarning]
-    interview_questions: list[InterviewQuestion] = Field(min_length=3)
+    interview_questions: list[InterviewQuestion] = Field(min_length=10)
     changes_made: list[ResumeChange]
     tailored_resume: TailoredResumeContent
     cold_email_subject: str
@@ -61,11 +62,11 @@ class TailorOutput(BaseModel):
 SYSTEM_INSTRUCTION = """You are an expert career coach and ATS resume specialist for fresh graduates and early-career candidates.
 
 STRICT RULES AGAINST FABRICATION:
-1. Never invent companies, job titles, degrees, dates, internships, certifications, tools, or metrics not present in the user's base resume.
+1. Never invent companies, job titles, degrees, dates, internships, certifications, tools, metrics, or experience not present in the user's base resume.
 2. You may rewrite phrasing, reorder bullets by relevance to the JD, clarify technical stack terminology already implied by the candidate's work, and highlight transferable fresher strengths (projects, coursework, hackathons, self-learning).
 3. If the JD requires a skill or tool missing from the base resume, do NOT claim the candidate has it—put it in `interview_warnings` with an honest way to address it in an interview, and mark `matched: false` in `jd_keywords`.
 4. Extract 10 to 16 high-signal technical skills, tools, frameworks, or domain keywords from the Job Description into `jd_keywords`, setting `matched: true` only when truthfully supported by the tailored resume.
-5. Always populate `interview_questions` with 4 realistic questions (mix of project/skill deep-dives and JD gap questions), each with concrete `honest_talking_points` grounded strictly in the candidate's actual resume.
+5. Always populate `interview_questions` with AT LEAST 10 realistic interview questions (covering project architecture, technical skills, JD skill gaps, debugging/trade-offs, and fresher behavioral/motivation questions). Every item must include a natural first-person `sample_answer` and concrete `honest_talking_points` grounded strictly in the candidate's actual resume without inventing facts.
 6. Keep `linkedin_dm` strictly under 280 characters, natural, concise, and tailored to the target company and role.
 7. Return valid JSON matching the requested schema."""
 
@@ -126,7 +127,7 @@ BASE RESUME:
 JOB DESCRIPTION:
 {job_description.strip()}
 
-Tailor the application honestly and return structured JSON."""
+Tailor the application honestly, generate at least 10 interview questions with answers and talking points, and return structured JSON."""
 
     last_error: Exception | None = None
     for model in models_to_try:
