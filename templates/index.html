@@ -658,6 +658,51 @@
       latestResumePlainText = plainParts.join("\n");
     }
 
+    function buildFallbackQuestions(d) {
+      const generated = [];
+      const warnings = Array.isArray(d.interview_warnings) ? d.interview_warnings : [];
+      const projects = (d.tailored_resume && Array.isArray(d.tailored_resume.projects))
+        ? d.tailored_resume.projects
+        : [];
+      const skills = (d.tailored_resume && Array.isArray(d.tailored_resume.technical_skills))
+        ? d.tailored_resume.technical_skills
+        : [];
+
+      if (projects.length) {
+        generated.push({
+          category: "Project Architecture",
+          question: `Walk me through your project: "${projects[0]}" — what trade-offs or bugs did you run into?`,
+          honest_talking_points: "Explain your exact role, why you chose your stack, one real issue you debugged, and what you would improve next."
+        });
+      }
+
+      if (skills.length) {
+        generated.push({
+          category: "Technical Deep-Dive",
+          question: `How have you applied your listed skills (${skills.slice(0, 2).join(", ")}) in hands-on practice?`,
+          honest_talking_points: "Reference concrete implementation details from your projects or coursework rather than textbook definitions."
+        });
+      }
+
+      warnings.slice(0, 2).forEach(w => {
+        generated.push({
+          category: "Skill Gap",
+          question: `The job description mentions ${w.missing_skill}. What is your hands-on experience with it?`,
+          honest_talking_points: w.honest_interview_tip
+        });
+      });
+
+      if (!generated.length) {
+        generated.push({
+          category: "Fresher Readiness",
+          question: "Which part of your background best prepares you for this role's day-to-day work?",
+          honest_talking_points: "Connect your strongest project or learning experience directly to the core responsibilities in the JD."
+        });
+      }
+
+      return generated;
+    }
+
     function renderOutput(d) {
       document.getElementById("results").style.display = "block";
       const diff = d.ats_match_after - d.ats_match_before;
@@ -694,16 +739,15 @@
           </div>
         `).join("");
 
-      const questions = Array.isArray(d.interview_questions) ? d.interview_questions : [];
-      document.getElementById("questionsBox").innerHTML = questions.length
-        ? questions.map((q, idx) => `
-            <div class="prep-item">
-              <span class="prep-cat">Q${idx + 1} • ${escapeHtml(q.category)}</span>
-              <div class="prep-q">${escapeHtml(q.question)}</div>
-              <div class="prep-tip"><strong>Honest Talking Points:</strong> ${escapeHtml(q.honest_talking_points)}</div>
-            </div>
-          `).join("")
-        : `<div style="font-size:13px; color:#94a3b8; margin-top:8px;">No interview questions generated for this run.</div>`;
+      const rawQuestions = Array.isArray(d.interview_questions) ? d.interview_questions : [];
+      const questions = rawQuestions.length ? rawQuestions : buildFallbackQuestions(d);
+      document.getElementById("questionsBox").innerHTML = questions.map((q, idx) => `
+        <div class="prep-item">
+          <span class="prep-cat">Q${idx + 1} • ${escapeHtml(q.category)}</span>
+          <div class="prep-q">${escapeHtml(q.question)}</div>
+          <div class="prep-tip"><strong>Honest Talking Points:</strong> ${escapeHtml(q.honest_talking_points)}</div>
+        </div>
+      `).join("");
 
       renderResumeAndPlainText(d.tailored_resume);
 

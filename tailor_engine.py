@@ -21,6 +21,12 @@ class InterviewWarning(BaseModel):
     honest_interview_tip: str
 
 
+class InterviewQuestion(BaseModel):
+    question: str
+    category: str = Field(description="e.g., Technical Deep-Dive, Project Architecture, or Skill Gap")
+    honest_talking_points: str
+
+
 class KeywordItem(BaseModel):
     keyword: str
     matched: bool
@@ -44,6 +50,7 @@ class TailorOutput(BaseModel):
     jd_keywords: list[KeywordItem] = Field(default_factory=list)
     mistakes_fixed: list[str]
     interview_warnings: list[InterviewWarning]
+    interview_questions: list[InterviewQuestion] = Field(min_length=3)
     changes_made: list[ResumeChange]
     tailored_resume: TailoredResumeContent
     cold_email_subject: str
@@ -58,8 +65,9 @@ STRICT RULES AGAINST FABRICATION:
 2. You may rewrite phrasing, reorder bullets by relevance to the JD, clarify technical stack terminology already implied by the candidate's work, and highlight transferable fresher strengths (projects, coursework, hackathons, self-learning).
 3. If the JD requires a skill or tool missing from the base resume, do NOT claim the candidate has it—put it in `interview_warnings` with an honest way to address it in an interview, and mark `matched: false` in `jd_keywords`.
 4. Extract 10 to 16 high-signal technical skills, tools, frameworks, or domain keywords from the Job Description into `jd_keywords`, setting `matched: true` only when truthfully supported by the tailored resume.
-5. Keep `linkedin_dm` strictly under 280 characters, natural, concise, and tailored to the target company and role.
-6. Return valid JSON matching the requested schema."""
+5. Always populate `interview_questions` with 4 realistic questions (mix of project/skill deep-dives and JD gap questions), each with concrete `honest_talking_points` grounded strictly in the candidate's actual resume.
+6. Keep `linkedin_dm` strictly under 280 characters, natural, concise, and tailored to the target company and role.
+7. Return valid JSON matching the requested schema."""
 
 
 def _get_client() -> genai.Client:
