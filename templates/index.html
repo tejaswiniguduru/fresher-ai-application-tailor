@@ -414,6 +414,7 @@
           </div>
           <div class="btn-group">
             <button class="btn-sm" type="button" onclick="copyResumeText(this)">Copy Plain Text</button>
+            <button class="btn-sm btn-accent-sm" type="button" onclick="downloadResumeDocx(this)">Download Word (.docx)</button>
             <button class="btn-primary" style="padding: 10px 16px; font-size: 13px;" type="button" onclick="downloadResumePdf()">Download Clean PDF</button>
           </div>
         </div>
@@ -472,6 +473,7 @@
           <h3 class="section-title">02. Tailored Resume Preview</h3>
           <div class="btn-group">
             <button class="btn-sm" type="button" onclick="copyResumeText(this)">Copy Resume</button>
+            <button class="btn-sm" type="button" onclick="downloadResumeDocx(this)">Save as .DOCX</button>
             <button class="btn-sm btn-accent-sm" type="button" onclick="downloadResumePdf()">Save as PDF</button>
           </div>
         </div>
@@ -546,6 +548,43 @@
       document.title = candidateNameForFile;
       window.print();
       setTimeout(() => { document.title = originalTitle; }, 500);
+    }
+
+    async function downloadResumeDocx(btn) {
+      if (!currentOutputData || !currentOutputData.tailored_resume) return;
+      const orig = btn ? btn.textContent : "";
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Generating .DOCX...";
+      }
+      try {
+        const res = await fetch("/api/export-docx", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(currentOutputData.tailored_resume)
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.detail || "Failed to generate Word file");
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${candidateNameForFile}.docx`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        console.error(err);
+        alert("Could not download .docx: " + err.message);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = orig;
+        }
+      }
     }
 
     document.getElementById("submitBtn").addEventListener("click", runTailor);
