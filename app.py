@@ -7,9 +7,10 @@ from docx.oxml.ns import qn
 from docx.shared import Inches, Pt, RGBColor
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import HTMLResponse, StreamingResponse
+from google.genai.errors import APIError
 from pydantic import BaseModel
 from pypdf import PdfReader
-from tailor_engine import TailoredResumeContent, tailor_application
+from tailor_engine import LocationNotSupportedError, TailoredResumeContent, tailor_application
 
 app = FastAPI(title="Fresher AI Application Tailor")
 
@@ -201,6 +202,17 @@ def api_tailor(req: TailorRequest):
             target_company=req.target_company,
         )
         return result.model_dump()
+    except LocationNotSupportedError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Gemini API location error: {exc}",
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except APIError as exc:
+        code = getattr(exc, "code", None)
+        status_code = code if code in (400, 404, 429, 500, 503) else 500
+        raise HTTPException(status_code=status_code, detail=str(exc))
     except Exception as exc:
         msg = str(exc)
         status_code = 503 if "503" in msg or "UNAVAILABLE" in msg else 500

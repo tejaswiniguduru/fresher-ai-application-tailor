@@ -9,6 +9,10 @@ from pydantic import BaseModel, Field
 load_dotenv()
 
 
+class LocationNotSupportedError(RuntimeError):
+    """Raised when Gemini API rejects the request due to unsupported user/server location."""
+
+
 class ResumeChange(BaseModel):
     section: str
     reason: str
@@ -78,6 +82,12 @@ def _get_client() -> genai.Client:
     return genai.Client(api_key=api_key)
 
 
+def _is_location_error(err: Exception) -> bool:
+    msg = str(err).lower()
+    code = getattr(err, "code", None)
+    return code == 400 and ("location is not supported" in msg or "failed_precondition" in msg and "location" in msg)
+
+
 def _get_candidate_models(client: genai.Client) -> list[str]:
     preferred = [
         "gemini-3.8-flash",
@@ -107,8 +117,9 @@ def _get_candidate_models(client: genai.Client) -> list[str]:
                 ordered.append(short)
         if ordered:
             return ordered
-    except Exception:
-        pass
+    except Exception as e:
+        if _is_location_error(e):
+            raise LocationNotSupportedError(str(e)) from e
     return preferred
 
 
@@ -147,6 +158,8 @@ Tailor the application honestly, generate at least 10 interview questions with a
                     raise RuntimeError("Model returned an empty response.")
                 return TailorOutput.model_validate_json(response.text)
             except APIError as e:
+                if _is_location_error(e):
+                    raise LocationNotSupportedError(str(e)) from e
                 last_error = e
                 if e.code == 404:
                     break
