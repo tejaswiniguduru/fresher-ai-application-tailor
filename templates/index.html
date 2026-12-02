@@ -132,10 +132,59 @@
       color: #93c5fd;
     }
     .btn-accent-sm:hover:not(:disabled) { background: rgba(37, 99, 235, 0.35); }
+    .btn-danger-sm {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.3);
+      color: #fca5a5;
+    }
+    .btn-danger-sm:hover:not(:disabled) { background: rgba(239, 68, 68, 0.25); }
 
     .row-between { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
     .btn-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .upload-meta { font-size: 12px; color: #93c5fd; margin-top: 6px; min-height: 16px; }
+
+    /* Application History Bar */
+    .history-bar {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 18px;
+      margin-bottom: 18px;
+      display: none;
+    }
+    .history-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .history-chip {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 10px;
+      padding: 7px 11px;
+      font-size: 12.5px;
+      color: #e2e8f0;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, transform 0.15s;
+    }
+    .history-chip:hover {
+      border-color: rgba(59, 130, 246, 0.55);
+      background: rgba(37, 99, 235, 0.16);
+      transform: translateY(-1px);
+    }
+    .history-chip.active {
+      border-color: #3b82f6;
+      background: rgba(37, 99, 235, 0.22);
+    }
+    .history-score {
+      background: rgba(16, 185, 129, 0.16);
+      color: #6ee7b7;
+      font-size: 11px; font-weight: 700;
+      padding: 2px 6px; border-radius: 6px;
+    }
+    .history-date { color: #94a3b8; font-size: 11px; }
+    .history-del {
+      background: transparent; border: none; color: #94a3b8;
+      font-size: 14px; line-height: 1; padding: 0 2px; cursor: pointer;
+    }
+    .history-del:hover { color: #f87171; }
 
     /* Loading Spinner */
     .spinner {
@@ -366,6 +415,16 @@
         <p class="sub">Align your resume to any Job Description in seconds, inspect every edit honestly, spot interview skill gaps early, and copy recruiter-ready outreach.</p>
       </div>
 
+      <div id="historyBar" class="history-bar">
+        <div class="row-between">
+          <div class="section-title" style="font-size: 13.5px;">
+            Recent Applications <span id="historyCount" class="badge"></span>
+          </div>
+          <button class="btn-sm btn-danger-sm" type="button" onclick="clearAllHistory()">Clear History</button>
+        </div>
+        <div id="historyList" class="history-list"></div>
+      </div>
+
       <div class="card">
         <div class="row-between" style="margin-bottom: 16px;">
           <h2 class="section-title">01. Application Inputs</h2>
@@ -506,10 +565,119 @@
   </div>
 
   <script>
+    const HISTORY_KEY = "fresher_tailor_app_history_v1";
+    const MAX_HISTORY_ITEMS = 10;
+
     let latestResumePlainText = "";
     let candidateNameForFile = "Tailored_Resume";
     let currentOutputData = null;
+    let activeHistoryId = null;
+
     const resumeEl = document.getElementById("resume");
+    const jdEl = document.getElementById("jd");
+    const companyEl = document.getElementById("company");
+
+    function loadHistory() {
+      try {
+        const raw = localStorage.getItem(HISTORY_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function persistHistory(items) {
+      try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(items.slice(0, MAX_HISTORY_ITEMS)));
+      } catch (err) {
+        console.warn("Could not save application history:", err);
+      }
+    }
+
+    function saveApplicationToHistory({ company, base_resume, job_description, output }) {
+      const items = loadHistory();
+      const id = String(Date.now());
+      const entry = {
+        id,
+        company: company || "Target Company",
+        createdAt: new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short" }),
+        atsAfter: output.ats_match_after,
+        base_resume,
+        job_description,
+        output
+      };
+      const updated = [entry, ...items].slice(0, MAX_HISTORY_ITEMS);
+      activeHistoryId = id;
+      persistHistory(updated);
+      renderHistoryBar();
+    }
+
+    function updateActiveHistoryOutput(output) {
+      if (!activeHistoryId) return;
+      const items = loadHistory();
+      const idx = items.findIndex(item => item.id === activeHistoryId);
+      if (idx !== -1) {
+        items[idx].output = output;
+        persistHistory(items);
+      }
+    }
+
+    function restoreFromHistory(id) {
+      const items = loadHistory();
+      const found = items.find(item => item.id === id);
+      if (!found) return;
+
+      activeHistoryId = found.id;
+      companyEl.value = found.company || "";
+      resumeEl.value = found.base_resume || "";
+      jdEl.value = found.job_description || "";
+      currentOutputData = found.output;
+
+      renderOutput(found.output);
+      renderHistoryBar();
+      document.getElementById("statusText").textContent = `Loaded saved application for ${found.company}`;
+      document.getElementById("results").scrollIntoView({ behavior: "smooth" });
+    }
+
+    function deleteHistoryItem(event, id) {
+      event.stopPropagation();
+      const items = loadHistory().filter(item => item.id !== id);
+      if (activeHistoryId === id) {
+        activeHistoryId = null;
+      }
+      persistHistory(items);
+      renderHistoryBar();
+    }
+
+    function clearAllHistory() {
+      localStorage.removeItem(HISTORY_KEY);
+      activeHistoryId = null;
+      renderHistoryBar();
+    }
+
+    function renderHistoryBar() {
+      const items = loadHistory();
+      const bar = document.getElementById("historyBar");
+      const listEl = document.getElementById("historyList");
+      const countEl = document.getElementById("historyCount");
+
+      if (!items.length) {
+        bar.style.display = "none";
+        return;
+      }
+
+      bar.style.display = "block";
+      countEl.textContent = `(${items.length} saved locally)`;
+      listEl.innerHTML = items.map(item => `
+        <div class="history-chip ${item.id === activeHistoryId ? "active" : ""}" onclick="restoreFromHistory('${escapeJsAttr(item.id)}')" title="Click to reload this tailored application">
+          <strong>${escapeHtml(item.company)}</strong>
+          <span class="history-score">${escapeHtml(item.atsAfter)}% ATS</span>
+          <span class="history-date">${escapeHtml(item.createdAt)}</span>
+          <button type="button" class="history-del" title="Remove" onclick="deleteHistoryItem(event, '${escapeJsAttr(item.id)}')">&times;</button>
+        </div>
+      `).join("");
+    }
 
     async function uploadResumeFile(inputEl) {
       const file = inputEl.files && inputEl.files[0];
@@ -591,8 +759,8 @@
 
     async function runTailor() {
       const base_resume = resumeEl.value.trim();
-      const job_description = document.getElementById("jd").value.trim();
-      const target_company = document.getElementById("company").value.trim() || "Target Company";
+      const job_description = jdEl.value.trim();
+      const target_company = companyEl.value.trim() || "Target Company";
       const btn = document.getElementById("submitBtn");
       const btnLabel = document.getElementById("btnLabel");
       const status = document.getElementById("statusText");
@@ -616,8 +784,14 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Request failed");
         currentOutputData = data;
+        saveApplicationToHistory({
+          company: target_company,
+          base_resume,
+          job_description,
+          output: data
+        });
         renderOutput(data);
-        status.textContent = "Tailored successfully!";
+        status.textContent = "Tailored & saved to Recent Applications!";
         document.getElementById("results").scrollIntoView({ behavior: "smooth" });
       } catch (err) {
         console.error(err);
@@ -664,6 +838,7 @@
       currentOutputData.jd_keywords = (currentOutputData.jd_keywords || []).map(k =>
         k.keyword.toLowerCase() === keyword.toLowerCase() ? { ...k, matched: true } : k
       );
+      updateActiveHistoryOutput(currentOutputData);
       renderResumeAndPlainText(currentOutputData.tailored_resume);
       renderHeatmap(currentOutputData.jd_keywords);
     }
@@ -894,6 +1069,9 @@
         .replaceAll("\\", "\\\\")
         .replaceAll("'", "\\'");
     }
+
+    // Initialize saved history bar on page load
+    renderHistoryBar();
   </script>
 </body>
 </html>
